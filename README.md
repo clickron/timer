@@ -1,0 +1,1 @@
+ repeat 50 is a timer that goes for 50 minutes then sounds an alarm and goes to 10 minute timer. then repeats. its reminder to get up and walk around for 10 minutes. Timers has several timers to set manually with option to repeat 

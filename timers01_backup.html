@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            background: #1a1a2e;
+            padding: 2rem;
+        }
+
+        h1 {
+            text-align: center;
+            color: #eee;
+            margin-bottom: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .timers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .timer-card {
+            background: #16213e;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .timer-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.4);
+        }
+
+        .timer-card.flashing {
+            animation: flash 0.5s infinite;
+        }
+
+        @keyframes flash {
+            0%, 100% { background: #16213e; }
+            50% { background: #e94560; }
+        }
+
+        .timer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .timer-label {
+            color: #888;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .timer-name-input {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid transparent;
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: 500;
+            padding: 0.25rem 0;
+            width: 100%;
+            text-align: center;
+            outline: none;
+            margin-bottom: 0.5rem;
+            transition: border-color 0.2s;
+        }
+
+        .timer-name-input::placeholder {
+            color: #555;
+            font-weight: 400;
+        }
+
+        .timer-name-input:hover {
+            border-bottom-color: #444;
+        }
+
+        .timer-name-input:focus {
+            border-bottom-color: #e94560;
+        }
+
+        .timer-display {
+            font-size: 3rem;
+            font-weight: 200;
+            color: #fff;
+            text-align: center;
+            margin: 1rem 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .timer-display.expired {
+            color: #e94560;
+        }
+
+        .time-input-group {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .time-input {
+            width: 60px;
+            padding: 0.5rem;
+            font-size: 1.2rem;
+            text-align: center;
+            border: 2px solid #333;
+            border-radius: 8px;
+            background: #0f0f23;
+            color: #fff;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .time-input:focus {
+            border-color: #e94560;
+        }
+
+        .time-input::-webkit-outer-spin-button,
+        .time-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .time-input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .time-input::placeholder {
+            color: #555;
+        }
+
+        .input-label {
+            color: #666;
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 0.25rem;
+        }
+
+        .input-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .separator {
+            color: #666;
+            font-size: 1.5rem;
+            align-self: flex-start;
+            margin-top: 0.4rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 0.6rem 1.2rem;
+            font-size: 0.85rem;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+        }
+
+        .btn-start {
+            background: #0f3460;
+            color: #fff;
+        }
+
+        .btn-start:hover {
+            background: #1a4f8a;
+        }
+
+        .btn-pause {
+            background: #e94560;
+            color: #fff;
+        }
+
+        .btn-pause:hover {
+            background: #ff6b8a;
+        }
+
+        .btn-restart {
+            background: #00b894;
+            color: #fff;
+        }
+
+        .btn-restart:hover {
+            background: #00d9a5;
+        }
+
+        .btn-stop {
+            background: #636e72;
+            color: #fff;
+        }
+
+        .btn-stop:hover {
+            background: #7d8a8e;
+        }
+
+        .expired-controls {
+            display: none;
+            gap: 0.5rem;
+            justify-content: center;
+        }
+
+        .expired-controls.show {
+            display: flex;
+        }
+
+        .normal-controls.hide {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>Multi Timer</h1>
+    <div class="timers-grid" id="timersGrid"></div>
+
+    <script>
+        const NUM_TIMERS = 10;
+        const timers = [];
+
+        function createTimerHTML(index) {
+            return `
+                <div class="timer-card" id="timer-${index}">
+                    <div class="timer-header">
+                        <span class="timer-label">Timer ${index + 1}</span>
+                    </div>
+                    <input type="text" class="timer-name-input" id="name-${index}" placeholder="Enter timer name...">
+                    <div class="time-input-group">
+                        <div class="input-wrapper">
+                            <input type="number" class="time-input" id="hours-${index}" placeholder="00" min="0" max="99">
+                            <span class="input-label">HRS</span>
+                        </div>
+                        <span class="separator">:</span>
+                        <div class="input-wrapper">
+                            <input type="number" class="time-input" id="mins-${index}" placeholder="00" min="0" max="59">
+                            <span class="input-label">MIN</span>
+                        </div>
+                        <span class="separator">:</span>
+                        <div class="input-wrapper">
+                            <input type="number" class="time-input" id="secs-${index}" placeholder="00" min="0" max="59">
+                            <span class="input-label">SEC</span>
+                        </div>
+                    </div>
+                    <div class="timer-display" id="display-${index}">00:00:00</div>
+                    <div class="controls normal-controls" id="normal-controls-${index}">
+                        <button class="btn-start" onclick="startTimer(${index})">Start</button>
+                        <button class="btn-pause" onclick="pauseTimer(${index})" style="display:none">Pause</button>
+                        <button class="btn-stop" onclick="stopTimer(${index})">Reset</button>
+                    </div>
+                    <div class="controls expired-controls" id="expired-controls-${index}">
+                        <button class="btn-restart" onclick="restartTimer(${index})">Restart</button>
+                        <button class="btn-stop" onclick="stopTimer(${index})">Stop</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function initTimers() {
+            const grid = document.getElementById('timersGrid');
+            let html = '';
+            for (let i = 0; i < NUM_TIMERS; i++) {
+                html += createTimerHTML(i);
+                timers.push({
+                    intervalId: null,
+                    timeLeft: 0,
+                    initialTime: 0,
+                    isRunning: false,
+                    isExpired: false
+                });
+            }
+            grid.innerHTML = html;
+        }
+
+        function formatTime(totalSeconds) {
+            const hours = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = totalSeconds % 60;
+            return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function getInputTime(index) {
+            const hours = parseInt(document.getElementById(`hours-${index}`).value) || 0;
+            const mins = parseInt(document.getElementById(`mins-${index}`).value) || 0;
+            const secs = parseInt(document.getElementById(`secs-${index}`).value) || 0;
+            return (hours * 3600) + (mins * 60) + secs;
+        }
+
+        function updateDisplay(index) {
+            const display = document.getElementById(`display-${index}`);
+            display.textContent = formatTime(timers[index].timeLeft);
+        }
+
+        function playSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+                gainNode.gain.value = 0.3;
+
+                oscillator.start();
+                setTimeout(() => oscillator.stop(), 200);
+            } catch (e) {}
+        }
+
+        function timerExpired(index) {
+            const timer = timers[index];
+            const card = document.getElementById(`timer-${index}`);
+            const display = document.getElementById(`display-${index}`);
+            const normalControls = document.getElementById(`normal-controls-${index}`);
+            const expiredControls = document.getElementById(`expired-controls-${index}`);
+
+            clearInterval(timer.intervalId);
+            timer.isRunning = false;
+            timer.isExpired = true;
+
+            card.classList.add('flashing');
+            display.classList.add('expired');
+            normalControls.classList.add('hide');
+            expiredControls.classList.add('show');
+
+            playSound();
+        }
+
+        function tick(index) {
+            const timer = timers[index];
+            if (timer.timeLeft > 0) {
+                timer.timeLeft--;
+                updateDisplay(index);
+            }
+            if (timer.timeLeft === 0) {
+                timerExpired(index);
+            }
+        }
+
+        function startTimer(index) {
+            const timer = timers[index];
+
+            if (!timer.isRunning) {
+                if (timer.timeLeft === 0) {
+                    timer.timeLeft = getInputTime(index);
+                    timer.initialTime = timer.timeLeft;
+                }
+
+                if (timer.timeLeft === 0) return;
+
+                timer.isRunning = true;
+                timer.intervalId = setInterval(() => tick(index), 1000);
+
+                const startBtn = document.querySelector(`#normal-controls-${index} .btn-start`);
+                const pauseBtn = document.querySelector(`#normal-controls-${index} .btn-pause`);
+                startBtn.style.display = 'none';
+                pauseBtn.style.display = 'inline-block';
+
+                updateDisplay(index);
+            }
+        }
+
+        function pauseTimer(index) {
+            const timer = timers[index];
+
+            if (timer.isRunning) {
+                clearInterval(timer.intervalId);
+                timer.isRunning = false;
+
+                const startBtn = document.querySelector(`#normal-controls-${index} .btn-start`);
+                const pauseBtn = document.querySelector(`#normal-controls-${index} .btn-pause`);
+                startBtn.textContent = 'Resume';
+                startBtn.style.display = 'inline-block';
+                pauseBtn.style.display = 'none';
+            }
+        }
+
+        function stopTimer(index) {
+            const timer = timers[index];
+            const card = document.getElementById(`timer-${index}`);
+            const display = document.getElementById(`display-${index}`);
+            const normalControls = document.getElementById(`normal-controls-${index}`);
+            const expiredControls = document.getElementById(`expired-controls-${index}`);
+            const startBtn = document.querySelector(`#normal-controls-${index} .btn-start`);
+            const pauseBtn = document.querySelector(`#normal-controls-${index} .btn-pause`);
+
+            clearInterval(timer.intervalId);
+            timer.isRunning = false;
+            timer.isExpired = false;
+            timer.timeLeft = 0;
+
+            card.classList.remove('flashing');
+            display.classList.remove('expired');
+            normalControls.classList.remove('hide');
+            expiredControls.classList.remove('show');
+            startBtn.textContent = 'Start';
+            startBtn.style.display = 'inline-block';
+            pauseBtn.style.display = 'none';
+
+            updateDisplay(index);
+        }
+
+        function restartTimer(index) {
+            const timer = timers[index];
+            const card = document.getElementById(`timer-${index}`);
+            const display = document.getElementById(`display-${index}`);
+            const normalControls = document.getElementById(`normal-controls-${index}`);
+            const expiredControls = document.getElementById(`expired-controls-${index}`);
+            const startBtn = document.querySelector(`#normal-controls-${index} .btn-start`);
+            const pauseBtn = document.querySelector(`#normal-controls-${index} .btn-pause`);
+
+            clearInterval(timer.intervalId);
+
+            card.classList.remove('flashing');
+            display.classList.remove('expired');
+            normalControls.classList.remove('hide');
+            expiredControls.classList.remove('show');
+
+            timer.timeLeft = timer.initialTime;
+            timer.isExpired = false;
+            timer.isRunning = true;
+            timer.intervalId = setInterval(() => tick(index), 1000);
+
+            startBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+
+            updateDisplay(index);
+        }
+
+        initTimers();
+    </script>
+</body>
+</html>

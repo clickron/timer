@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.5s;
+        }
+
+        body.work {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        body.break {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+
+        .container {
+            text-align: center;
+            color: white;
+        }
+
+        .phase {
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 1rem;
+            opacity: 0.9;
+        }
+
+        .timer {
+            font-size: 8rem;
+            font-weight: 200;
+            letter-spacing: -4px;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .controls {
+            margin-top: 2rem;
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        button {
+            padding: 1rem 2rem;
+            font-size: 1rem;
+            border: 2px solid white;
+            background: transparent;
+            color: white;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        button:hover {
+            background: white;
+            color: #667eea;
+        }
+
+        .cycle-info {
+            margin-top: 2rem;
+            opacity: 0.7;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body class="work">
+    <div class="container">
+        <div class="phase" id="phase">Work Time</div>
+        <div class="timer" id="timer">50:00</div>
+        <div class="controls">
+            <button id="startBtn">Start</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+        <div class="cycle-info">
+            Cycle: <span id="cycle">1</span>
+        </div>
+    </div>
+
+    <script>
+        const WORK_MINUTES = 50;
+        const BREAK_MINUTES = 10;
+
+        let timeLeft = WORK_MINUTES * 60;
+        let isRunning = false;
+        let isWorkPhase = true;
+        let cycle = 1;
+        let intervalId = null;
+
+        const timerDisplay = document.getElementById('timer');
+        const phaseDisplay = document.getElementById('phase');
+        const cycleDisplay = document.getElementById('cycle');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function updateDisplay() {
+            timerDisplay.textContent = formatTime(timeLeft);
+            document.title = `${formatTime(timeLeft)} - ${isWorkPhase ? 'Work' : 'Break'}`;
+        }
+
+        function playSound() {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            oscillator.frequency.value = 800;
+            oscillator.type = 'sine';
+            gainNode.gain.value = 0.3;
+
+            oscillator.start();
+            setTimeout(() => {
+                oscillator.stop();
+            }, 200);
+        }
+
+        function switchPhase() {
+            playSound();
+
+            if (isWorkPhase) {
+                isWorkPhase = false;
+                timeLeft = BREAK_MINUTES * 60;
+                phaseDisplay.textContent = 'Break Time';
+                document.body.className = 'break';
+            } else {
+                isWorkPhase = true;
+                timeLeft = WORK_MINUTES * 60;
+                cycle++;
+                cycleDisplay.textContent = cycle;
+                phaseDisplay.textContent = 'Work Time';
+                document.body.className = 'work';
+            }
+            updateDisplay();
+        }
+
+        function tick() {
+            if (timeLeft > 0) {
+                timeLeft--;
+                updateDisplay();
+            } else {
+                switchPhase();
+            }
+        }
+
+        function toggleTimer() {
+            if (isRunning) {
+                clearInterval(intervalId);
+                startBtn.textContent = 'Start';
+            } else {
+                intervalId = setInterval(tick, 1000);
+                startBtn.textContent = 'Pause';
+            }
+            isRunning = !isRunning;
+        }
+
+        function resetTimer() {
+            clearInterval(intervalId);
+            isRunning = false;
+            isWorkPhase = true;
+            cycle = 1;
+            timeLeft = WORK_MINUTES * 60;
+
+            startBtn.textContent = 'Start';
+            phaseDisplay.textContent = 'Work Time';
+            cycleDisplay.textContent = cycle;
+            document.body.className = 'work';
+            updateDisplay();
+        }
+
+        startBtn.addEventListener('click', toggleTimer);
+        resetBtn.addEventListener('click', resetTimer);
+
+        updateDisplay();
+    </script>
+</body>
+</html>

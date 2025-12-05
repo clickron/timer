@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            background: #1a1a2e;
+            padding: 2rem;
+        }
+
+        h1 {
+            text-align: center;
+            color: #eee;
+            margin-bottom: 2rem;
+            font-weight: 300;
+            letter-spacing: 2px;
+        }
+
+        .timers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .timer-card {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 1rem;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+
+        .timer-card:hover {
+            transform: scale(1.02);
+        }
+
+        .timer-card:active {
+            transform: scale(0.98);
+        }
+
+        .timer-card.flashing {
+            animation: flash 0.5s infinite;
+        }
+
+        @keyframes flash {
+            0%, 100% { background: #16213e; }
+            50% { background: #e94560; }
+        }
+
+        .timer-name-input {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid transparent;
+            color: #fff;
+            font-size: 0.9rem;
+            padding: 0.25rem 0;
+            width: 100%;
+            text-align: center;
+            outline: none;
+            margin-bottom: 0.5rem;
+        }
+
+        .timer-name-input::placeholder {
+            color: #444;
+        }
+
+        .timer-name-input:hover,
+        .timer-name-input:focus {
+            border-bottom-color: #444;
+        }
+
+        .timer-display {
+            font-size: 2.5rem;
+            font-weight: 200;
+            color: #fff;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .timer-display.expired {
+            color: #e94560;
+        }
+
+        .time-inputs {
+            display: flex;
+            gap: 0.25rem;
+            justify-content: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .time-input {
+            width: 40px;
+            padding: 0.3rem;
+            font-size: 1rem;
+            text-align: center;
+            border: 1px solid #333;
+            border-radius: 4px;
+            background: #0f0f23;
+            color: #fff;
+            outline: none;
+        }
+
+        .time-input:focus {
+            border-color: #e94560;
+        }
+
+        .time-input::-webkit-outer-spin-button,
+        .time-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .time-input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .separator {
+            color: #666;
+            line-height: 2;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 0.5rem;
+            height: 1rem;
+        }
+
+        .hint {
+            text-align: center;
+            color: #444;
+            font-size: 0.75rem;
+            margin-top: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>Timers</h1>
+    <div class="timers-grid" id="timersGrid"></div>
+    <p class="hint">Click to start/stop • Double-click when done to restart</p>
+
+    <script>
+        const NUM_TIMERS = 10;
+        const timers = [];
+
+        function createTimerHTML(index) {
+            return `
+                <div class="timer-card" id="timer-${index}">
+                    <input type="text" class="timer-name-input" id="name-${index}" placeholder="Name">
+                    <div class="time-inputs">
+                        <input type="number" class="time-input" id="hours-${index}" placeholder="0" min="0" max="99">
+                        <span class="separator">:</span>
+                        <input type="number" class="time-input" id="mins-${index}" placeholder="00" min="0" max="59">
+                        <span class="separator">:</span>
+                        <input type="number" class="time-input" id="secs-${index}" placeholder="00" min="0" max="59">
+                    </div>
+                    <div class="timer-display" id="display-${index}">00:00:00</div>
+                    <div class="status" id="status-${index}"></div>
+                </div>
+            `;
+        }
+
+        function initTimers() {
+            const grid = document.getElementById('timersGrid');
+            let html = '';
+            for (let i = 0; i < NUM_TIMERS; i++) {
+                html += createTimerHTML(i);
+                timers.push({
+                    intervalId: null,
+                    timeLeft: 0,
+                    initialTime: 0,
+                    isRunning: false,
+                    isExpired: false
+                });
+            }
+            grid.innerHTML = html;
+
+            // Add click handlers
+            for (let i = 0; i < NUM_TIMERS; i++) {
+                const card = document.getElementById(`timer-${i}`);
+                card.addEventListener('click', (e) => handleClick(i, e));
+                card.addEventListener('dblclick', (e) => handleDblClick(i, e));
+
+                // Prevent clicks on inputs from triggering timer actions
+                const inputs = card.querySelectorAll('input');
+                inputs.forEach(input => {
+                    input.addEventListener('click', e => e.stopPropagation());
+                    input.addEventListener('dblclick', e => e.stopPropagation());
+                });
+            }
+        }
+
+        function formatTime(totalSeconds) {
+            const hours = Math.floor(totalSeconds / 3600);
+            const mins = Math.floor((totalSeconds % 3600) / 60);
+            const secs = totalSeconds % 60;
+            return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function getInputTime(index) {
+            const hours = parseInt(document.getElementById(`hours-${index}`).value) || 0;
+            const mins = parseInt(document.getElementById(`mins-${index}`).value) || 0;
+            const secs = parseInt(document.getElementById(`secs-${index}`).value) || 0;
+            return (hours * 3600) + (mins * 60) + secs;
+        }
+
+        function updateDisplay(index) {
+            const display = document.getElementById(`display-${index}`);
+            display.textContent = formatTime(timers[index].timeLeft);
+        }
+
+        function setStatus(index, text) {
+            document.getElementById(`status-${index}`).textContent = text;
+        }
+
+        function playSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                oscillator.frequency.value = 800;
+                oscillator.type = 'sine';
+                gainNode.gain.value = 0.3;
+                oscillator.start();
+                setTimeout(() => oscillator.stop(), 200);
+            } catch (e) {}
+        }
+
+        function timerExpired(index) {
+            const timer = timers[index];
+            const card = document.getElementById(`timer-${index}`);
+            const display = document.getElementById(`display-${index}`);
+
+            clearInterval(timer.intervalId);
+            timer.isRunning = false;
+            timer.isExpired = true;
+
+            card.classList.add('flashing');
+            display.classList.add('expired');
+            setStatus(index, 'Done! Double-click to restart');
+            playSound();
+        }
+
+        function tick(index) {
+            const timer = timers[index];
+            if (timer.timeLeft > 0) {
+                timer.timeLeft--;
+                updateDisplay(index);
+            }
+            if (timer.timeLeft === 0) {
+                timerExpired(index);
+            }
+        }
+
+        function handleClick(index, e) {
+            const timer = timers[index];
+
+            if (timer.isExpired) {
+                // Stop flashing
+                const card = document.getElementById(`timer-${index}`);
+                const display = document.getElementById(`display-${index}`);
+                card.classList.remove('flashing');
+                display.classList.remove('expired');
+                timer.isExpired = false;
+                timer.timeLeft = 0;
+                updateDisplay(index);
+                setStatus(index, '');
+                return;
+            }
+
+            if (timer.isRunning) {
+                // Pause
+                clearInterval(timer.intervalId);
+                timer.isRunning = false;
+                setStatus(index, 'Paused');
+            } else {
+                // Start
+                if (timer.timeLeft === 0) {
+                    timer.timeLeft = getInputTime(index);
+                    timer.initialTime = timer.timeLeft;
+                }
+                if (timer.timeLeft === 0) return;
+
+                timer.isRunning = true;
+                timer.intervalId = setInterval(() => tick(index), 1000);
+                setStatus(index, 'Running');
+                updateDisplay(index);
+            }
+        }
+
+        function handleDblClick(index, e) {
+            const timer = timers[index];
+            const card = document.getElementById(`timer-${index}`);
+            const display = document.getElementById(`display-${index}`);
+
+            if (timer.isExpired || timer.initialTime > 0) {
+                clearInterval(timer.intervalId);
+                card.classList.remove('flashing');
+                display.classList.remove('expired');
+
+                timer.timeLeft = timer.initialTime || getInputTime(index);
+                timer.initialTime = timer.timeLeft;
+                timer.isExpired = false;
+                timer.isRunning = true;
+                timer.intervalId = setInterval(() => tick(index), 1000);
+                setStatus(index, 'Running');
+                updateDisplay(index);
+            }
+        }
+
+        initTimers();
+    </script>
+</body>
+</html>
